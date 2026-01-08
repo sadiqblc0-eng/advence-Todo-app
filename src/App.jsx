@@ -1,0 +1,182 @@
+import { useState, useEffect } from 'react'
+import Animate from './components/Animate';
+import Notification from './components/Notification';
+import Header from './components/Header';
+import StatsGrid from './components/StatsGrid';
+import Input from './components/Input';
+import TodoList from './components/TodoList';
+import ClearButton from './components/ClearButton';
+import {PlaySound} from './components/PlaySound';
+function App() {
+  const STORAGE_KEY = "todos";
+const [todos, setTodos] = useState([]);
+const [input, setInput] = useState("");
+const [notification, setNotification] = useState(null);
+const [editingId, setEditingId] = useState(null);
+const [editText, setEditText] = useState("");
+const [hasloading, setHasloading] = useState(false);
+// Get from localStorage
+useEffect(()=>{
+  try{
+    const data = localStorage.getItem(STORAGE_KEY);
+    if(data){
+      setTodos(JSON.parse(data));
+    }
+  } catch(error){
+    console.log("Erron loding");
+  } finally{
+    setHasloading(true);
+  }
+},[]);
+// seve to localStorage
+useEffect(()=>{
+  if(!hasloading) return;
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+  } catch(error){
+    console.log("save, error");
+  }
+},[todos, hasloading]);
+//show notification
+const showNotification = (message, type = "success") =>{
+  setNotification({message, type});
+  setTimeout(()=>{
+   setNotification(null);
+  },3000);
+};
+//add todos
+const handleAddTodo = ()=>{
+  if(!input.trim()) return;
+  const newTodo = {
+    id: Date.now(),
+    text: input,
+    completed: false,
+    createdAt: new Date().toISOString(),
+  };
+  setTodos([newTodo, ...todos]);
+  setInput("");
+  PlaySound("add");
+  showNotification("✨ Task added Successfully!");
+};
+// on Toggle
+const toggleTodo = (id)=>{
+  setTodos(todos.map(todo => todo.id === id ? {...todo, completed: !todo.completed}: todo));
+ const todo = todos.find((t)=> t.id === id);
+ if(!todo.completed){
+   PlaySound("complete");
+   showNotification("🎉 Greate Job! Task completed!");
+ }
+};
+//key press down
+const handleKeyPress = (e)=>{
+  if(e.key == "Enter"){
+    handleAddTodo();
+  }
+}
+// start Edit
+const StartEditing = (id, text)=>{
+ setEditingId(id);
+ setEditText(text);
+};
+// update todos
+const saveEdit = (id)=>{
+  if(!editText.trim()) return;
+  setTodos(todos.map((todo)=>(todo.id === id ? {...todo, text: editText} : todo)));
+  setEditText("");
+  setEditingId(null);
+  PlaySound("update");
+  showNotification("Task updated successfully!");
+};
+// Edit Text change
+const handleEditTextChange = (e)=>{
+  setEditText(e.target.value);
+};
+// Cancel Edit
+const cancelEdit = ()=>{
+  setEditText("");
+  setEditingId(null);
+};
+// Edit key press
+const handleEditKeyPress = (e, id)=>{
+  if(e.key === "Enter"){
+    saveEdit(id);
+  }else if(e.key === "Escape"){
+    cancelEdit();
+  }
+};
+//Delet todos
+const deleteTodo = (id)=>{
+setTodos(todos.filter((todos)=> todos.id !== id));
+PlaySound("delete");
+showNotification("🗑Task deleted", "info");
+};
+// clear all completed task
+const clearCompleted = ()=>{
+  setTodos(todos.filter((t)=> !t.completed));
+  PlaySound("delete");
+  showNotification("🗑️ Task deleted ", "info");
+};
+// activeTodos
+const activeTodos = todos.filter((t) => !t.completed).length;
+// completedTodos
+const completedTodos = todos.filter((t)=> t.completed).length;
+// progress
+const progress = todos.length > 0 ? (completedTodos/todos.length) * 100 : 0;
+  return (
+    <>
+      <div className='min-h-screen bg-linear-to-br from-indigo-950 via-purple-950 to-pink-950 p-3 sm:p-6 relative overflow-hidden' style={{minHeight: "100vh"}}>
+        <Animate/>
+        <Notification notification={notification} onClose={()=>setNotification(null)}/>
+      <div className='max-w-3xl mx-auto relative z-10'>
+        <Header 
+        activeTodos={activeTodos}
+        progress={progress}
+        totalTodo={todos.length}
+        />
+        <StatsGrid
+        activeTodos={activeTodos}
+        completedTodos={completedTodos}
+        totalTodo={todos.length}
+        />
+        <Input value={input}
+        onChange={(e)=>setInput(e.target.value)}
+        onAdd={handleAddTodo}
+        onKeyPress={handleKeyPress}
+        />
+        <TodoList todos={todos} onDelete={deleteTodo} onStartedit={StartEditing} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} editingId={editingId} editText={editText}
+         onEditTextChanges={handleEditTextChange}
+         onEditKeyPress={handleEditKeyPress}
+         onToggle={toggleTodo}
+        />
+        <ClearButton 
+        completedTodos={completedTodos} onClick={clearCompleted}/>
+      </div>
+      <style>{`
+        @keyframes slideIn {
+          from {
+            opacity: 0;
+            transform: translateY(20px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        @keyframes float {
+          0%, 100% { transform: translateY(0px) translateX(0px); }
+          50% { transform: translateY(-20px) translateX(10px); }
+        }
+        @keyframes shimmer {
+          0% { transform: translateX(-100%); }
+          100% { transform: translateX(100%); }
+        }
+        .animate-shimmer {
+          animation: shimmer 2s infinite;
+        }
+      `}</style>
+      </div>
+    </>
+  );
+}
+
+export default App;
